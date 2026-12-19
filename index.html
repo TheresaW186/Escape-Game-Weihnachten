@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X-MAS-LOCK 3000 – Escape-Game</title>
+<meta name="claude:search" content="Digitales Codeschloss für ein Weihnachts-Escape-Game im Klassenzimmer. Teams geben Lösungscodes für fünf Rätselstufen ein, holen sich Tipps und sammeln Punkte; eine Beamer-Ansicht zeigt Countdown und Rangliste. Dunkles Terminal-Design mit Schneeflocken, ähnlich einem Breakout- oder Escape-Room-Spiel.">
+<style>
+  :root{
+    --bg:#0d1714; --panel:#13221d; --line:#24413a; --text:#e9f2ee; --muted:#8fb0a5;
+    --green:#4fd18b; --red:#ff6b6b; --gold:#f2c14e; --ice:#9ad7ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(ellipse at top,#173029 0%,var(--bg) 60%);color:var(--text);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:18px;line-height:1.45;
+       -webkit-tap-highlight-color:transparent}
+  .snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+  .snow i{position:absolute;top:-10px;color:#fff;opacity:.5;animation:fall linear infinite}
+  @keyframes fall{to{transform:translateY(110vh)}}
+  .wrap{position:relative;z-index:1;max-width:880px;margin:0 auto;padding:18px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .brand{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;letter-spacing:.08em;font-weight:700;color:var(--green)}
+  .brand small{display:block;color:var(--muted);font-weight:400;letter-spacing:.02em;font-family:system-ui,sans-serif;font-size:13px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .pill.warn{color:var(--gold)} .pill.bad{color:var(--red)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  h1{font-size:28px;margin:0 0 10px} h2{font-size:22px;margin:0 0 8px}
+  p{margin:0 0 12px} .muted{color:var(--muted)}
+  .term{font-family:ui-monospace,Menlo,Consolas,monospace;background:#08100d;border:1px solid var(--line);border-radius:12px;padding:16px;color:#b8f5cf;white-space:pre-wrap}
+  button{font:inherit;border:0;border-radius:12px;padding:14px 20px;font-weight:700;cursor:pointer;background:var(--green);color:#06210f;min-height:52px}
+  button.sec{background:transparent;color:var(--text);border:1px solid var(--line)}
+  button.gold{background:var(--gold);color:#2b1d00}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  input,select{font:inherit;width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#0a1411;color:var(--text);min-height:52px}
+  input.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:28px;letter-spacing:.15em;text-transform:uppercase;text-align:center}
+  label{display:block;font-weight:600;margin:12px 0 6px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row > *{flex:1}
+  .grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .grid6 button{background:#0a1411;color:var(--text);border:1px solid var(--line)}
+  .grid6 button.on{border-color:var(--green);box-shadow:0 0 0 2px var(--green) inset}
+  .progress{display:flex;gap:8px;margin:6px 0 16px}
+  .progress span{flex:1;height:10px;border-radius:6px;background:#0a1411;border:1px solid var(--line)}
+  .progress span.done{background:var(--green);border-color:var(--green)}
+  .progress span.now{background:var(--gold);border-color:var(--gold)}
+  .msg{border-radius:12px;padding:12px 16px;margin-top:12px;font-weight:600}
+  .msg.ok{background:rgba(79,209,139,.15);color:var(--green)}
+  .msg.err{background:rgba(255,107,107,.15);color:var(--red)}
+  .hint{border-left:4px solid var(--gold);background:rgba(242,193,78,.08);padding:10px 14px;border-radius:8px;margin-top:10px}
+  .lockdigits{display:flex;gap:10px;justify-content:center;margin:14px 0}
+  .lockdigits div{width:64px;height:84px;border-radius:12px;background:#08100d;border:2px solid var(--line);display:grid;place-items:center;
+                  font-family:ui-monospace,Menlo,monospace;font-size:44px;font-weight:700;color:var(--gold)}
+  .lockdigits div.hid{color:#3a5a51}
+  .big{font-size:20px}
+  .shake{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+  .modal.open{display:flex}
+  .modal .card{max-width:520px;width:100%}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+  td input{min-height:44px;padding:8px}
+  .rank1 td{color:var(--gold);font-weight:700}
+  .countdown{font-family:ui-monospace,Menlo,monospace;font-size:min(22vw,200px);font-weight:700;text-align:center;line-height:1;color:var(--green);font-variant-numeric:tabular-nums}
+  .countdown.low{color:var(--red)}
+  .tiny{font-size:13px}
+  a.link{color:var(--muted);font-size:14px;cursor:pointer;text-decoration:underline}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="snow" id="snow"></div>
+<div class="wrap" id="app"></div>
+
+<div class="modal" id="modal"><div class="card" id="modalBody"></div></div>
+
+<script>
+/* ============================================================
+   X-MAS-LOCK 3000 – Escape-Game, 8. Klasse
+   Läuft komplett im Browser, auch offline. Spielstand wird auf
+   dem Gerät gespeichert, falls die Seite neu geladen wird.
+   ============================================================ */
+
+const DEFAULTS = { lockCode: "1224", pin: "2412", minutes: 30 };
+
+const PUZZLES = [
+  { title: "Sicherheitsstufe 1: Das Weihnachtsquiz",
+    envelope: 1,
+    task: "Öffnet Umschlag 1. Beantwortet die Quizfragen. Die Buchstaben der richtigen Antworten ergeben – in der Reihenfolge der Fragen – ein Lösungswort.",
+    answers: ["KRIPPE"],
+    hints: ["Ein Adventskranz hat 4 Kerzen, der Nikolaustag ist am 6. Dezember.",
+            "Das Lösungswort hat 6 Buchstaben und beginnt mit K. Es ist der Futtertrog, in dem das Jesuskind lag."],
+    story: "ZUGRIFF GEWÄHRT.\nDas System meldet: »Sicherheitsstufe 2 aktiviert. Nachricht verschlüsselt.«\n\nSchlüssel für Umschlag 2: Jeder Buchstabe wurde um so viele Stellen im Alphabet VERSCHOBEN, wie ein Adventskranz Kerzen hat. Ihr müsst also zurückzählen.",
+    unlock: "Öffnet jetzt Umschlag 2." },
+  { title: "Sicherheitsstufe 2: Die Geheimbotschaft",
+    envelope: 2,
+    task: "Entschlüsselt die Botschaft aus Umschlag 2. Der Schlüssel stand auf dem Bildschirm nach Stufe 1: Jeder Buchstabe ist um 4 Stellen verschoben (aus A wurde E). Gebt das Wort ein, nach dem die Botschaft fragt.",
+    answers: ["LAMETTA"],
+    hints: ["Schneidet den Schieber aus. Legt das K der oberen Zeile über das G der unteren: Dann wird aus K ein G, aus I ein E, aus W ein S …",
+            "Die Botschaft beginnt mit »GESUCHT IST …«. Gesucht ist glitzernder Baumschmuck aus dünnen Silberfäden."],
+    story: "ZUGRIFF GEWÄHRT.\nDer Wichtel-Hausmeister funkt dazwischen: »Kinder, ich hab' den Notfallplan vergessen! Er steht in Umschlag 3. Weihnachten wird überall anders gefeiert – das System will wissen, ob ihr euch auskennt.«",
+    unlock: "Öffnet jetzt Umschlag 3." },
+  { title: "Sicherheitsstufe 3: Weihnachten weltweit",
+    envelope: 3,
+    task: "Ordnet jedem Brauch (A bis F) das richtige Land zu. Schreibt die Ländernummern in der Reihenfolge A, B, C, D, E, F auf – das ist der 6-stellige Code.",
+    answers: ["462513"],
+    hints: ["Die Hexe Befana gehört nach Italien, die Piñata nach Mexiko, das Luciafest nach Schweden.",
+            "Im Sommer am Strand grillen: Australien. Fried Chicken: Japan. Boxing Day und Knallbonbons: England. Jetzt nur noch die Nummern ablesen!"],
+    story: "ZUGRIFF GEWÄHRT.\nAlarm! Einer der vier Wichtel hat den Schlüssel zum Notfallschrank eingesteckt.\n\nWICHTIGER HINWEIS 7 für Umschlag 4 (schreibt ihn ab!):\n»Holgers Mütze hat kein Muster.«",
+    unlock: "Öffnet jetzt Umschlag 4 und schreibt Hinweis 7 auf das Blatt." },
+  { title: "Sicherheitsstufe 4: Wer hat den Schlüssel?",
+    envelope: 4,
+    task: "Löst das Logikrätsel aus Umschlag 4. Vergesst Hinweis 7 vom Bildschirm nicht! Gebt den Namen des Wichtels ein, der den Schlüssel hat.",
+    answers: ["GRETA"],
+    hints: ["Beginnt mit Ida: Sie hat den Schlitten und damit die gepunktete Mütze. Holger hat den Schal und – laut Hinweis 7 – die einfarbige Mütze.",
+            "Fritz bleibt nur die karierte Mütze, also hat er das Buch. Wer bleibt übrig?"],
+    story: "ZUGRIFF GEWÄHRT.\nGreta rückt den Schlüssel heraus – aber der Notfallschrank hat noch ein Zahlenschloss.\n\nFORMEL für Umschlag 5:\nCODE = B × D + C × A",
+    unlock: "Öffnet jetzt Umschlag 5. Die Formel steht oben." },
+  { title: "Sicherheitsstufe 5: Die Weihnachtsformel",
+    envelope: 5,
+    task: "Findet die Zahlen A, B, C und D aus Umschlag 5 und setzt sie in die Formel ein:  CODE = B × D + C × A",
+    answers: ["108"],
+    hints: ["A = 4 (Adventssonntage), B = 24 (Heiligabend), D = 3 (Heilige Drei Könige). Fehlt nur noch C!",
+            "Der Weihnachtsmann hat 8 Rentiere plus Rudolph, also C = 9. Rechnet: 24 × 3 + 9 × 4."],
+    story: "ZUGRIFF GEWÄHRT.\nX-MAS-LOCK 3000: »Alle Sicherheitsstufen bestanden. Notfallcode für die Weihnachtskiste wird angezeigt.«",
+    unlock: "" }
+];
+
+const POINTS = { solve: 20, hint: 5, wrong: 1 };
+
+/* ---------- Speicherung (abgesichert) ---------- */
+const KEY = "xmaslock3000_v1";
+function load(){ try{ const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+let S = load() || {};
+S.settings = Object.assign({}, DEFAULTS, S.settings || {});
+S.mode = S.mode || "home";        // home | team | beamer
+S.team = S.team || null;           // {nr,name,start,step,hints:[],wrong:[],solvedAt:[],finishedAt,finalOK}
+S.beamer = S.beamer || { end:null, scores:{} };
+
+/* ---------- Helfer ---------- */
+const $ = sel => document.querySelector(sel);
+const app = $("#app");
+function esc(t){ return String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function norm(t){
+  return String(t).toUpperCase().trim()
+    .replace(/Ä/g,"AE").replace(/Ö/g,"OE").replace(/Ü/g,"UE").replace(/ß/g,"SS")
+    .replace(/[^A-Z0-9]/g,"");
+}
+function fmt(ms){ ms = Math.max(0, ms); const s = Math.floor(ms/1000); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+function lockDigits(){ return String(S.settings.lockCode).replace(/\D/g,"").split(""); }
+
+/* Punkte berechnen */
+function score(t){
+  if(!t) return {total:0};
+  const solved = t.step;
+  const hints = t.hints.reduce((a,b)=>a+b,0);
+  const wrong = t.wrong.reduce((a,b)=>a+b,0);
+  let bonus = 0;
+  if(t.finishedAt){
+    const left = S.settings.minutes*60000 - (t.finishedAt - t.start);
+    bonus = Math.max(0, Math.floor(left/60000));
+  }
+  const total = Math.max(0, solved*POINTS.solve - hints*POINTS.hint - wrong*POINTS.wrong + bonus);
+  return {solved, hints, wrong, bonus, total};
+}
+
+/* ---------- Schnee ---------- */
+(function(){
+  const box = $("#snow");
+  for(let i=0;i<28;i++){
+    const f = document.createElement("i");
+    f.textContent = "❄";
+    f.style.left = Math.random()*100+"vw";
+    f.style.fontSize = (8+Math.random()*12)+"px";
+    f.style.animationDuration = (8+Math.random()*12)+"s";
+    f.style.animationDelay = (-Math.random()*20)+"s";
+    box.appendChild(f);
+  }
+})();
+
+/* ---------- Modal ---------- */
+function modal(html){ $("#modalBody").innerHTML = html; $("#modal").classList.add("open"); }
+function closeModal(){ $("#modal").classList.remove("open"); }
+
+function askPin(onOk){
+  modal(`<h2>Lehrkraft-PIN</h2>
+    <p class="muted">Nur für die Lehrkraft.</p>
+    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+    <div id="pinMsg"></div>
+    <div class="row" style="margin-top:14px"><button class="sec" id="pinNo">Abbrechen</button><button id="pinYes">OK</button></div>`);
+  setTimeout(()=>{ const f=$("#pinIn"); if(f) f.focus(); },50);
+  const go = ()=>{
+    if($("#pinIn").value === String(S.settings.pin)){ closeModal(); onOk(); }
+    else { $("#pinMsg").innerHTML = '<div class="msg err">Falscher PIN.</div>'; }
+  };
+  $("#pinYes").onclick = go;
+  $("#pinIn").onkeydown = e => { if(e.key==="Enter") go(); };
+  $("#pinNo").onclick = closeModal;
+}
+
+/* ---------- Startseite ---------- */
+function renderHome(){
+  let chosen = null;
+  app.innerHTML = `
+    <header><div class="brand">X-MAS-LOCK 3000<small>Escape-Game · Letzte Stunde vor Weihnachten</small></div></header>
+    <div class="card">
+      <h1>🔒 Das Klassenzimmer ist verriegelt!</h1>
+      <p>Das Weihnachts-Sicherheitssystem hat die Tür blockiert. Nur wer alle fünf Sicherheitsstufen knackt, bekommt den Notfallcode.</p>
+      <label>Welches Team seid ihr?</label>
+      <div class="grid6" id="teams">${[1,2,3,4,5,6].map(n=>`<button data-n="${n}">Team ${n}</button>`).join("")}</div>
+      <label for="tname">Euer Teamname</label>
+      <input id="tname" maxlength="24" placeholder="z. B. Die Lebkuchen-Hacker">
+      <div style="margin-top:16px"><button id="startBtn" disabled style="width:100%">Spiel starten ▶</button></div>
+      <p class="muted tiny" style="margin-top:10px">Startet erst, wenn eure Lehrkraft das Startsignal gibt. Die Zeit läuft ab dem Tippen.</p>
+    </div>
+    <div class="row">
+      <a class="link" id="toBeamer">Beamer-Ansicht (Lehrkraft)</a>
+      <a class="link" id="toSettings" style="text-align:right">Einstellungen (Lehrkraft)</a>
+    </div>`;
+  document.querySelectorAll("#teams button").forEach(b => b.onclick = ()=>{
+    document.querySelectorAll("#teams button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); chosen = +b.dataset.n; $("#startBtn").disabled = false;
+  });
+  $("#startBtn").onclick = ()=>{
+    const name = $("#tname").value.trim() || ("Team " + chosen);
+    S.team = { nr:chosen, name, start:Date.now(), step:0, hints:[0,0,0,0,0], wrong:[0,0,0,0,0], solvedAt:[], finishedAt:null, finalOK:false, shown:null };
+    S.mode = "team"; save(); render();
+  };
+  $("#toBeamer").onclick = ()=> askPin(()=>{ S.mode="beamer"; save(); render(); });
+  $("#toSettings").onclick = ()=> askPin(renderSettings);
+}
+
+/* ---------- Für neue Klasse zurücksetzen ---------- */
+function resetForNewClass(scope){
+  // scope: "team" (dieses Tablet) oder "beamer" (Countdown + Rangliste)
+  askPin(()=>{
+    modal(`<h2>Für eine neue Klasse zurücksetzen?</h2>
+      <p>${scope==="beamer" ? "Countdown und Rangliste werden geleert." : "Der Spielstand dieses Tablets (Team, Punkte, Fortschritt) wird gelöscht."}</p>
+      <p class="muted">Schlosscode, PIN und Spielzeit bleiben gespeichert. Ändern kannst du sie unter »Einstellungen«.</p>
+      <div class="row" style="margin-top:14px"><button class="sec" id="rNo">Abbrechen</button><button class="gold" id="rYes">Ja, zurücksetzen</button></div>`);
+    $("#rNo").onclick = closeModal;
+    $("#rYes").onclick = ()=>{
+      if(scope==="beamer"){ S.beamer = {end:null,scores:{}}; S.mode = "beamer"; }
+      else { S.team = null; S.mode = "home"; }
+      save(); closeModal(); render();
+    };
+  });
+}
+
+/* ---------- Einstellungen ---------- */
+function renderSettings(){
+  modal(`<h2>Einstellungen</h2>
+    <label>Code eures echten Zahlenschlosses (3 oder 4 Ziffern)</label>
+    <input id="sCode" inputmode="numeric" value="${esc(S.settings.lockCode)}">
+    <label>Lehrkraft-PIN</label>
+    <input id="sPin" inputmode="numeric" value="${esc(S.settings.pin)}">
+    <label>Spielzeit in Minuten</label>
+    <input id="sMin" type="number" min="10" max="90" value="${esc(S.settings.minutes)}">
+    <p class="muted tiny" style="margin-top:10px">Diese Einstellungen gelten nur für dieses Gerät. Bitte auf jedem Tablet einmal eintragen.</p>
+    <div id="sMsg"></div>
+    <div class="row" style="margin-top:14px"><button class="sec" id="sNo">Abbrechen</button><button id="sYes">Speichern</button></div>
+    <hr style="border-color:var(--line);margin:18px 0">
+    <button class="sec" id="sReset" style="width:100%">Für neue Klasse zurücksetzen (Spielstand + Rangliste)</button>`);
+  $("#sNo").onclick = closeModal;
+  $("#sYes").onclick = ()=>{
+    const c = $("#sCode").value.replace(/\D/g,"");
+    const p = $("#sPin").value.trim();
+    const m = parseInt($("#sMin").value,10);
+    if(c.length<3 || c.length>4){ $("#sMsg").innerHTML='<div class="msg err">Der Schlosscode braucht 3 oder 4 Ziffern.</div>'; return; }
+    if(!p){ $("#sMsg").innerHTML='<div class="msg err">Bitte einen PIN eintragen.</div>'; return; }
+    S.settings = { lockCode:c, pin:p, minutes: (m>=10 && m<=90) ? m : 30 };
+    save(); closeModal(); render();
+  };
+  $("#sReset").onclick = ()=>{
+    const b = $("#sReset");
+    if(b.dataset.sure){ S.team = null; S.mode = "home"; S.beamer = {end:null,scores:{}}; save(); closeModal(); render(); }
+    else { b.dataset.sure = "1"; b.textContent = "Wirklich zurücksetzen? Nochmal tippen"; b.style.color = "var(--red)"; }
+  };
+}
+
+/* ---------- Teamansicht ---------- */
+let timerIv = null;
+function renderTeam(){
+  const t = S.team;
+  const done = t.step >= PUZZLES.length;
+  const sc = score(t);
+  const elapsed = (t.finishedAt || Date.now()) - t.start;
+  const left = S.settings.minutes*60000 - elapsed;
+
+  let head = `
+    <header>
+      <div class="brand">X-MAS-LOCK 3000<small>${esc(t.name)} · Team ${t.nr}</small></div>
+      <div class="stats">
+        <span class="pill ${left<5*60000 && !t.finishedAt ? 'bad' : ''}" id="clock">⏱ ${fmt(left)}</span>
+        <span class="pill warn">★ ${sc.total} Punkte</span>
+      </div>
+    </header>
+    <div class="progress">${PUZZLES.map((p,i)=>`<span class="${i<t.step?'done':(i===t.step?'now':'')}"></span>`).join("")}</div>`;
+
+  // Nach einer gelösten Stufe zuerst die Story zeigen
+  if(t.shown !== null && t.shown !== undefined){
+    const p = PUZZLES[t.shown];
+    const digits = lockDigits();
+    app.innerHTML = head + `
+      <div class="card">
+        <h2>✅ Stufe ${t.shown+1} geknackt! (+${POINTS.solve} Punkte)</h2>
+        <div class="term">${esc(p.story)}</div>
+        ${revealedDigitsHTML(t.shown+1)}
+        ${p.unlock ? `<p class="big" style="margin-top:14px"><b>${esc(p.unlock)}</b></p>` : ""}
+        <button id="cont" style="width:100%;margin-top:8px">${t.shown+1 < PUZZLES.length ? "Weiter zu Stufe "+(t.shown+2)+" ▶" : "Zum Finale ▶"}</button>
+      </div>`;
+    $("#cont").onclick = ()=>{ t.shown = null; save(); render(); };
+    tick(); return;
+  }
+
+  if(done){ renderFinal(head); tick(); return; }
+
+  const i = t.step, p = PUZZLES[i];
+  const usedHints = t.hints[i];
+  app.innerHTML = head + `
+    <div class="card" id="pcard">
+      <p class="muted" style="margin-bottom:4px">Umschlag ${p.envelope}</p>
+      <h2>${esc(p.title)}</h2>
+      <p>${esc(p.task)}</p>
+      ${revealedDigitsHTML(i)}
+      <label for="codeIn">Code / Lösungswort</label>
+      <input class="code" id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <div id="fb"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="check">Code prüfen</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>💡 Tipps</h2>
+      <p class="muted">Jeder Tipp kostet ${POINTS.hint} Punkte. Falsche Eingaben kosten je ${POINTS.wrong} Punkt.</p>
+      <div id="hintsBox">${p.hints.slice(0,usedHints).map((h,k)=>`<div class="hint"><b>Tipp ${k+1}:</b> ${esc(h)}</div>`).join("")}</div>
+      ${usedHints < p.hints.length ? `<button class="gold" id="hintBtn" style="margin-top:12px">Tipp ${usedHints+1} anzeigen (−${POINTS.hint})</button>` : ""}
+    </div>
+    <p class="tiny muted" id="wrongInfo">Fehlerhafte Eingaben bisher bei dieser Stufe: ${t.wrong[i]}</p>`;
+
+  const inp = $("#codeIn");
+  const check = ()=>{
+    const v = norm(inp.value);
+    if(!v) return;
+    if(p.answers.map(norm).includes(v)){
+      t.step++; t.solvedAt.push(Date.now()); t.shown = i; save(); render();
+    } else {
+      t.wrong[i]++; save();
+      $("#fb").innerHTML = '<div class="msg err">❌ ZUGRIFF VERWEIGERT – der Code stimmt nicht.</div>';
+      $("#pcard").classList.remove("shake"); void $("#pcard").offsetWidth; $("#pcard").classList.add("shake");
+      inp.select();
+      // Punktestand oben aktualisieren
+      const pills = document.querySelectorAll(".pill"); pills[1].textContent = "★ " + score(t).total + " Punkte";
+      $("#wrongInfo").textContent = "Fehlerhafte Eingaben bisher bei dieser Stufe: " + t.wrong[i];
+    }
+  };
+  $("#check").onclick = check;
+  inp.onkeydown = e => { if(e.key==="Enter") check(); };
+  const hb = $("#hintBtn");
+  if(hb) hb.onclick = ()=>{
+    modal(`<h2>Tipp ${usedHints+1} anzeigen?</h2><p>Das kostet euer Team <b>${POINTS.hint} Punkte</b>.</p>
+      <div class="row"><button class="sec" id="hNo">Doch nicht</button><button class="gold" id="hYes">Ja, Tipp zeigen</button></div>`);
+    $("#hNo").onclick = closeModal;
+    $("#hYes").onclick = ()=>{ t.hints[i]++; save(); closeModal(); render(); };
+  };
+  tick();
+}
+
+function revealedDigitsHTML(solvedCount){
+  // Die Ziffern des echten Schlosses werden nach und nach freigeschaltet:
+  // die letzten Stufen geben je eine Ziffer frei.
+  const d = lockDigits(); const n = d.length;
+  const firstRevealAt = PUZZLES.length - n + 1; // z. B. 4 Ziffern -> ab Stufe 2
+  const shown = Math.max(0, solvedCount - firstRevealAt + 1);
+  if(shown<=0) return `<p class="muted tiny" style="margin-top:8px">Mit jeder weiteren Stufe erhaltet ihr bald eine Ziffer des Notfallcodes.</p>`;
+  return `<p class="muted" style="margin:14px 0 0;text-align:center">Notfallcode für die Weihnachtskiste</p>
+    <div class="lockdigits">${d.map((x,k)=>`<div class="${k<shown?'':'hid'}">${k<shown?esc(x):'?'}</div>`).join("")}</div>`;
+}
+
+function renderFinal(head){
+  const t = S.team;
+  if(!t.finishedAt){
+    app.innerHTML = head + `
+      <div class="card">
+        <h1>🎄 Finale: Die Weihnachtskiste</h1>
+        <p>Ihr habt alle fünf Sicherheitsstufen geknackt! Hier ist der vollständige Notfallcode:</p>
+        <div class="lockdigits">${lockDigits().map(x=>`<div>${esc(x)}</div>`).join("")}</div>
+        <p class="big">Bringt das Tablet zur Weihnachtskiste am Lehrerpult und öffnet das Zahlenschloss. Wenn es aufgeht, bestätigt eure Lehrkraft hier – dann stoppt eure Zeit.</p>
+        <button class="gold" id="confirm" style="width:100%">Lehrkraft bestätigt: Schloss ist offen</button>
+      </div>`;
+    $("#confirm").onclick = ()=> askPin(()=>{ t.finishedAt = Date.now(); save(); render(); });
+    return;
+  }
+  const sc = score(t);
+  app.innerHTML = head + `
+    <div class="card" style="text-align:center">
+      <h1>🔓 Tür entriegelt – frohe Weihnachten!</h1>
+      <p class="muted">${esc(t.name)} · Team ${t.nr}</p>
+      <div class="countdown" style="font-size:96px;color:var(--gold)">${sc.total}</div>
+      <p class="big">Punkte</p>
+    </div>
+    <div class="card">
+      <h2>Auswertung</h2>
+      <table>
+        <tr><td>Gelöste Stufen (${sc.solved} × ${POINTS.solve})</td><td style="text-align:right">+${sc.solved*POINTS.solve}</td></tr>
+        <tr><td>Genutzte Tipps (${sc.hints} × ${POINTS.hint})</td><td style="text-align:right">−${sc.hints*POINTS.hint}</td></tr>
+        <tr><td>Falsche Eingaben (${sc.wrong} × ${POINTS.wrong})</td><td style="text-align:right">−${sc.wrong*POINTS.wrong}</td></tr>
+        <tr><td>Zeitbonus (1 Punkt pro übrige Minute)</td><td style="text-align:right">+${sc.bonus}</td></tr>
+        <tr><td><b>Gesamt</b></td><td style="text-align:right"><b>${sc.total}</b></td></tr>
+        <tr><td>Benötigte Zeit</td><td style="text-align:right">${fmt(t.finishedAt - t.start)}</td></tr>
+      </table>
+      <p class="muted" style="margin-top:12px">Meldet eure Punktzahl der Lehrkraft. Und bitte das Zahlenschloss wieder verdrehen! 🤫</p>
+    </div>
+    <button class="sec" id="newClass" style="width:100%">🔄 Lehrkraft: Tablet für neue Klasse zurücksetzen</button>`;
+  $("#newClass").onclick = ()=> resetForNewClass("team");
+}
+
+function tick(){
+  clearInterval(timerIv);
+  timerIv = setInterval(()=>{
+    const t = S.team; if(!t || S.mode!=="team") return clearInterval(timerIv);
+    const left = S.settings.minutes*60000 - ((t.finishedAt||Date.now()) - t.start);
+    const c = $("#clock"); if(!c) return;
+    c.textContent = "⏱ " + (left>0 ? fmt(left) : "Zeit um!");
+    c.classList.toggle("bad", left < 5*60000 && !t.finishedAt);
+  }, 500);
+}
+
+/* ---------- Beamer-Ansicht ---------- */
+let beamIv = null;
+function renderBeamer(){
+  const b = S.beamer;
+  const rows = [1,2,3,4,5,6].map(n => ({ n, name:(b.scores[n]||{}).name||"", pts:(b.scores[n]||{}).pts }));
+  const ranked = rows.filter(r=>r.pts!==undefined && r.pts!=="" && !isNaN(r.pts)).sort((a,b)=>b.pts-a.pts);
+  app.innerHTML = `
+    <header>
+      <div class="brand">X-MAS-LOCK 3000<small>Beamer-Ansicht</small></div>
+      <a class="link" id="back">← zurück</a>
+    </header>
+    <div class="card">
+      <div class="countdown" id="cd">${fmt(b.end ? b.end-Date.now() : S.settings.minutes*60000)}</div>
+      <div class="row" style="margin-top:16px">
+        <button id="go">${b.end ? "Neu starten" : "Countdown starten ▶"}</button>
+        <button class="sec" id="intro">Story anzeigen</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🏆 Rangliste</h2>
+      <p class="muted tiny">Punkte vom Endbildschirm jedes Teams eintragen – die Liste sortiert sich selbst.</p>
+      <table>
+        <tr><th>Team</th><th>Name</th><th style="width:120px">Punkte</th></tr>
+        ${rows.map(r=>`<tr><td>${r.n}</td><td><input data-k="name" data-n="${r.n}" value="${esc(r.name)}" placeholder="Teamname"></td><td><input data-k="pts" data-n="${r.n}" inputmode="numeric" value="${r.pts===undefined?"":esc(r.pts)}"></td></tr>`).join("")}
+      </table>
+      ${ranked.length ? `<h2 style="margin-top:18px">Platzierung</h2><table>${ranked.map((r,k)=>`<tr class="${k===0?'rank1':''}"><td>${k===0?'🥇':k===1?'🥈':k===2?'🥉':(k+1)+'.'}</td><td>${esc(r.name||'Team '+r.n)}</td><td style="text-align:right">${r.pts} Punkte</td></tr>`).join("")}</table>` : ""}
+      <div class="row" style="margin-top:12px"><button class="sec" id="upd">Rangliste aktualisieren</button><button class="sec" id="clr">🔄 Neue Klasse: alles leeren</button></div>
+    </div>`;
+  $("#back").onclick = ()=>{ S.mode="home"; save(); render(); };
+  $("#go").onclick = ()=>{ b.end = Date.now() + S.settings.minutes*60000; save(); render(); };
+  $("#intro").onclick = ()=>{ modal(`<h2>🔒 Achtung, Klasse 8!</h2>
+    <div class="term">Das neue Weihnachts-Sicherheitssystem X-MAS-LOCK 3000 hat um ${new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr ALLE Türen verriegelt.
+
+Der Wichtel-Hausmeister hat den Notfallcode in fünf Sicherheitsstufen versteckt.
+
+Ihr habt ${S.settings.minutes} Minuten. Arbeitet als Team!</div>
+    <button style="width:100%;margin-top:14px" id="cl">Schließen</button>`); $("#cl").onclick = closeModal; };
+  $("#clr").onclick = ()=> resetForNewClass("beamer");
+  $("#upd").onclick = ()=>{
+    document.querySelectorAll("td input").forEach(inp=>{
+      const n = inp.dataset.n, k = inp.dataset.k;
+      b.scores[n] = b.scores[n] || {};
+      b.scores[n][k] = k==="pts" ? (inp.value.trim()==="" ? undefined : parseInt(inp.value,10)) : inp.value;
+    });
+    save(); render();
+  };
+  clearInterval(beamIv);
+  beamIv = setInterval(()=>{
+    if(S.mode!=="beamer") return clearInterval(beamIv);
+    const cd = $("#cd"); if(!cd || !b.end) return;
+    const left = b.end - Date.now();
+    cd.textContent = left>0 ? fmt(left) : "00:00";
+    cd.classList.toggle("low", left < 5*60000);
+  }, 250);
+}
+
+/* ---------- Router ---------- */
+function render(){
+  if(S.mode==="team" && S.team) return renderTeam();
+  if(S.mode==="beamer") return renderBeamer();
+  S.mode="home"; renderHome();
+}
+// Kleiner Ausgang aus der Teamansicht für die Lehrkraft (Dreifach-Tipp auf das Logo)
+let taps=0, tapT=null;
+document.addEventListener("click", e=>{
+  if(!e.target.closest(".brand")) return;
+  taps++; clearTimeout(tapT); tapT=setTimeout(()=>taps=0,800);
+  if(taps>=3 && S.mode==="team"){ taps=0; askPin(()=>{ renderSettings(); }); }
+});
+render();
+</script>
+</body>
+</html>
